@@ -1,0 +1,38 @@
+# 저장소 전체 공통 규칙 (app/, server/ 의 .gitignore 는 각 폴더 전용 규칙)
+
+# 의존성·빌드 산출물
+node_modules/
+build/
+.dart_tool/
+
+docs/
+
+# 환경변수(비밀번호, JWT 비밀키) — 예시 파일만 커밋
+.env
+.env.*
+!.env.example
+
+# IDE·에디터
+.idea/
+.vscode/
+*.iml
+
+# 로그·임시 파일
+*.log
+logs/
+*.tmp
+*.temp
+*.bak
+*.swp
+
+# OS 생성 파일
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code 개인 설정
+.claude/settings.local.json
+CLAUDE.md
+
+# 제출용 압축 파일
+*.zip
