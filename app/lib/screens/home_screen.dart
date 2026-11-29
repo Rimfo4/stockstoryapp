@@ -6,7 +6,10 @@ import '../core/theme.dart';
 import '../models/game_state.dart';
 import '../models/me.dart';
 import '../widgets/common.dart';
+import 'craft_screen.dart';
 import 'game_screen.dart';
+import 'my_page_screen.dart';
+import 'ranking_screen.dart';
 
 /// S02 홈: 내 게임 요약, 이어하기 / 새 게임(A5), 랭킹 Top3, 제작 잠금 상태
 class HomeScreen extends StatefulWidget {
@@ -53,6 +56,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _load(); // 게임에서 돌아오면 홈 갱신
   }
 
+  // 랭킹·제작·마이페이지에서 돌아오면 홈 갱신 (환생·창작물·로그인 상태가 바뀔 수 있다)
+  Future<void> _go(Widget screen) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    if (mounted) _load();
+  }
+
   /// 새 게임 (#6). 진행 중인 판이 있으면 서버가 DUPLICATE → A5 확인 후 confirm_abandon 으로 다시 요청
   Future<void> _newGame() async {
     setState(() => _busy = true);
@@ -94,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    _Header(me: me),
+                    _Header(me: me, onGo: _go),
                     const SizedBox(height: 24),
                     Row(children: [
                       Flexible(
@@ -124,19 +133,22 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: const Text('새 게임 시작'),
                     ),
                     const SizedBox(height: 32),
-                    const Row(children: [
-                      Text('랭킹', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                      Icon(Icons.chevron_right, color: AppColors.textSecondary),
-                    ]),
+                    InkWell(
+                      onTap: () => _go(const RankingScreen()),
+                      child: const Row(children: [
+                        Text('랭킹', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                        Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                      ]),
+                    ),
                     const SizedBox(height: 8),
                     if (_top.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 16),
                         child: Text('아직 랭킹 기록이 없어요', style: TextStyle(color: AppColors.textSecondary)),
                       ),
-                    for (final r in _top) _RankingRow(r),
+                    for (final r in _top) RankingRow(r),
                     const SizedBox(height: 24),
-                    _CraftCard(me: me),
+                    _CraftCard(me: me, onTap: () => _go(const CraftScreen())),
                   ],
                 ),
               ),
@@ -145,38 +157,46 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// 상단: 아바타(마이페이지) + 홈/랭킹/제작 탭. 랭킹·제작·마이페이지 화면은 ⑤단계에서 연결
+/// 상단: 아바타(A4 마이페이지) + 홈/랭킹(S12)/제작(A6) 탭
 class _Header extends StatelessWidget {
-  const _Header({required this.me});
+  const _Header({required this.me, required this.onGo});
   final Me me;
+  final void Function(Widget screen) onGo;
 
   @override
   Widget build(BuildContext context) {
-    Widget tab(String label, {bool selected = false, bool locked = false}) => Container(
-          margin: const EdgeInsets.only(left: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-          decoration: BoxDecoration(
+    Widget tab(String label, {bool selected = false, bool locked = false, VoidCallback? onTap}) => Padding(
+          padding: const EdgeInsets.only(left: 10),
+          child: Material(
             color: selected ? AppColors.primary : AppColors.surface,
             borderRadius: BorderRadius.circular(28),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(28),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (locked) ...[
+                    const Icon(Icons.lock_outline, size: 16, color: AppColors.textSecondary),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(label,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? AppColors.onPrimary : (locked ? AppColors.textSecondary : AppColors.textPrimary),
+                      )),
+                ]),
+              ),
+            ),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (locked) ...[
-              const Icon(Icons.lock_outline, size: 16, color: AppColors.textSecondary),
-              const SizedBox(width: 6),
-            ],
-            Text(label,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.onPrimary : (locked ? AppColors.textSecondary : AppColors.textPrimary),
-                )),
-          ]),
         );
     return Row(children: [
-      Avatar(me.nickname, size: 48),
+      GestureDetector(onTap: () => onGo(const MyPageScreen()), child: Avatar(me.nickname, size: 48)),
       tab('홈', selected: true),
-      tab('랭킹'),
-      tab('제작', locked: !me.craftUnlocked),
+      tab('랭킹', onTap: () => onGo(const RankingScreen())),
+      // 잠겨 있어도 들어가면 해금 조건을 보여준다
+      tab('제작', locked: !me.craftUnlocked, onTap: () => onGo(const CraftScreen())),
     ]);
   }
 }
@@ -249,40 +269,18 @@ class _ActiveGameCard extends StatelessWidget {
   }
 }
 
-class _RankingRow extends StatelessWidget {
-  const _RankingRow(this.r);
-  final RankingEntry r;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(children: [
-          SizedBox(
-            width: 36,
-            child: Text('${r.rankingNo}',
-                style: const TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.w700)),
-          ),
-          Avatar(r.nickname, size: 52),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Text(r.nickname,
-                overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          ),
-          Text(pct(r.profitRate),
-              style: TextStyle(color: changeColor(r.profitRate), fontSize: 18, fontWeight: FontWeight.w700)),
-        ]),
-      );
-}
-
 /// 제작 잠금 카드 (환생 1회 이상이면 해금)
 class _CraftCard extends StatelessWidget {
-  const _CraftCard({required this.me});
+  const _CraftCard({required this.me, required this.onTap});
   final Me me;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final locked = !me.craftUnlocked;
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: const Color(0xFF111113),
@@ -306,6 +304,7 @@ class _CraftCard extends StatelessWidget {
         ),
         Text('${me.rebirthCount.clamp(0, 1)}/1', style: const TextStyle(color: AppColors.textSecondary)),
       ]),
+      ),
     );
   }
 }

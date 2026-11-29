@@ -8,6 +8,7 @@ import '../models/game_state.dart';
 import '../models/market.dart';
 import '../widgets/common.dart';
 import 'stock_detail_screen.dart';
+import 'trading_tabs.dart';
 
 /// S04 장중 화면: 위쪽 시계 막대 + 아래 탭(시세 / 잔고 / 거래내역 / 상점)
 class TradingScreen extends StatefulWidget {
@@ -37,8 +38,9 @@ class _TradingScreenState extends State<TradingScreen> {
         Expanded(
           child: switch (_tab) {
             0 => _MarketTab(game: game),
-            // 잔고·거래내역·상점(S07·S08·A1)은 ⑤단계에서 연결
-            _ => Center(child: Text('${_tabs[_tab].$2} 화면은 준비 중이에요', style: const TextStyle(color: AppColors.textSecondary))),
+            1 => PortfolioTab(game: game),
+            2 => TransactionsTab(game: game),
+            _ => ShopTab(game: game),
           },
         ),
         if (game.state!.phase == 'PAUSED') Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), child: PausedBanner(game: game)),

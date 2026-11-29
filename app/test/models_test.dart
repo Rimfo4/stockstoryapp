@@ -36,7 +36,8 @@ void main() {
   });
 
   test('Me / RankingEntry', () {
-    final me = Me.fromJson({'user_id': 1, 'email': 'jm@example.com', 'nickname': '투자왕JM', 'rebirth_count': 1, 'craft_unlocked': true});
+    final me = Me.fromJson({'user_id': 1, 'email': 'jm@example.com', 'nickname': '투자왕JM', 'rebirth_count': 1, 'craft_unlocked': true,
+      'unlocked_item_count': 3, 'best_record': null});
     expect(me.craftUnlocked, isTrue);
     final r = RankingEntry.fromJson({'session_id': 2, 'user_id': 2, 'nickname': '뉴스헌터', 'final_asset': 30600,
       'profit_rate': 22.4, 'trade_count': 4, 'finished_at': '2026-11-24 19:24:00', 'ranking_no': 1});

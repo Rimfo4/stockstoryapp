@@ -70,6 +70,16 @@ class GameController extends ChangeNotifier {
     }
   }
 
+  /// #22 아이템 구매 (즉시 적용, 당일 마감까지). 성공·실패 모두 상태·시세를 다시 받는다.
+  Future<Map<String, dynamic>> purchaseItem({required int itemId, required int stockId}) async {
+    try {
+      final r = await _api.post('$_base/items/purchase', {'item_id': itemId, 'stock_id': stockId});
+      return r as Map<String, dynamic>;
+    } finally {
+      await refresh();
+    }
+  }
+
   void _apply(GameState s) {
     state = s;
     error = null;
