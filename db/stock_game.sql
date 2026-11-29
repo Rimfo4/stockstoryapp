@@ -1,18 +1,12 @@
--- =====================================================================
 -- 시나리오 가상 주식 게임 DB 샘플
 -- DBMS : MySQL 8.0.16 이상 (CHECK 제약, 윈도 함수 사용)
 -- 구성 : 테이블 7개 + 뷰 4개 + 샘플 데이터
--- 변경(v0.5): transactions.reason(매매 이유) 컬럼 삭제
--- 변경(v0.6): 쓰지 않는 users.created_at, transactions.created_at, v_user_rebirth.nickname 삭제
--- =====================================================================
 
 DROP DATABASE IF EXISTS stock_game;
 CREATE DATABASE stock_game DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE stock_game;
 
--- ---------------------------------------------------------------------
 -- 1. users : 회원
--- ---------------------------------------------------------------------
 CREATE TABLE users (
   user_id       INT          NOT NULL AUTO_INCREMENT,
   email         VARCHAR(100) NOT NULL,
@@ -21,11 +15,9 @@ CREATE TABLE users (
   PRIMARY KEY (user_id),
   UNIQUE KEY uq_users_email (email),
   UNIQUE KEY uq_users_nickname (nickname)
-) ENGINE=InnoDB;
+);
 
--- ---------------------------------------------------------------------
 -- 2. stocks : 종목 (created_by NULL = 기본 종목, 값 있음 = 사용자 창작 종목)
--- ---------------------------------------------------------------------
 CREATE TABLE stocks (
   stock_id   INT          NOT NULL AUTO_INCREMENT,
   name       VARCHAR(30)  NOT NULL,
@@ -37,14 +29,12 @@ CREATE TABLE stocks (
   UNIQUE KEY uq_stocks_name (name),
   CONSTRAINT fk_stocks_creator FOREIGN KEY (created_by) REFERENCES users (user_id),
   CONSTRAINT ck_stocks_price  CHECK (base_price BETWEEN 1000 AND 500000)
-) ENGINE=InnoDB;
+);
 
--- ---------------------------------------------------------------------
 -- 3. scenarios : 일차별 시나리오 후보 = 주가 변동 요인 (created_by NULL = 기본 시나리오)
 --    영향 대상: sector, stock_id 둘 다 NULL = 시장 전체 / sector만 = 업종 / stock_id만 = 종목
 --    impact_pct: 선택한 날 장중에 대상 종목에 반영되는 변동률 %
 --    sector, stock_id, impact_pct는 서버의 가격 계산에만 쓰고 플레이어에게는 공개하지 않음
--- ---------------------------------------------------------------------
 CREATE TABLE scenarios (
   scenario_id INT          NOT NULL AUTO_INCREMENT,
   day_no      TINYINT      NOT NULL,
@@ -64,11 +54,9 @@ CREATE TABLE scenarios (
   CONSTRAINT ck_scenarios_diff   CHECK (difficulty BETWEEN 1 AND 3),
   CONSTRAINT ck_scenarios_target CHECK (sector IS NULL OR stock_id IS NULL),
   CONSTRAINT ck_scenarios_impact CHECK (impact_pct BETWEEN -30 AND 30)
-) ENGINE=InnoDB;
+);
 
--- ---------------------------------------------------------------------
 -- 4. items : 상점 아이템 (required_rebirth 0 = 일반, N = 환생 N회 이상 구매 가능)
--- ---------------------------------------------------------------------
 CREATE TABLE items (
   item_id          INT          NOT NULL AUTO_INCREMENT,
   name             VARCHAR(30)  NOT NULL,
@@ -80,13 +68,11 @@ CREATE TABLE items (
   UNIQUE KEY uq_items_name (name),
   CONSTRAINT ck_items_price   CHECK (price > 0),
   CONSTRAINT ck_items_rebirth CHECK (required_rebirth >= 0)
-) ENGINE=InnoDB;
+);
 
--- ---------------------------------------------------------------------
 -- 5. game_sessions : 게임 한 판
 --    FINISHED = 7일차까지 완주 = 환생 1회
 --    active_flag: 사용자당 진행 중(PLAYING/PAUSED) 게임 1개만 허용하는 보조 가상 컬럼
--- ---------------------------------------------------------------------
 CREATE TABLE game_sessions (
   session_id        INT      NOT NULL AUTO_INCREMENT,
   user_id           INT      NOT NULL,
@@ -104,11 +90,9 @@ CREATE TABLE game_sessions (
   CONSTRAINT ck_sessions_speed CHECK (sec_per_game_hour BETWEEN 5 AND 120),
   CONSTRAINT ck_sessions_clock CHECK (status = 'PLAYING' OR last_resumed_at IS NULL),
   CONSTRAINT ck_sessions_end   CHECK ((status = 'FINISHED') = (finished_at IS NOT NULL))
-) ENGINE=InnoDB;
+);
 
--- ---------------------------------------------------------------------
 -- 6. session_days : 한 판의 하루 (고른 시나리오 + 장 마감 정산 자산)
--- ---------------------------------------------------------------------
 CREATE TABLE session_days (
   session_id  INT     NOT NULL,
   day_no      TINYINT NOT NULL,
@@ -120,11 +104,9 @@ CREATE TABLE session_days (
   CONSTRAINT fk_days_scenario FOREIGN KEY (scenario_id, day_no) REFERENCES scenarios (scenario_id, day_no),
   CONSTRAINT ck_days_day   CHECK (day_no BETWEEN 1 AND 7),
   CONSTRAINT ck_days_asset CHECK (end_asset IS NULL OR end_asset >= 0)
-) ENGINE=InnoDB;
+);
 
--- ---------------------------------------------------------------------
 -- 7. transactions : 지갑 원장 (매수 / 매도 / 아이템 구매)
--- ---------------------------------------------------------------------
 CREATE TABLE transactions (
   tx_id      BIGINT      NOT NULL AUTO_INCREMENT,
   session_id INT         NOT NULL,
@@ -148,13 +130,11 @@ CREATE TABLE transactions (
     OR
     (tx_type = 'ITEM' AND item_id IS NOT NULL AND unit_price IS NULL AND quantity = 1)
   )
-) ENGINE=InnoDB;
+);
 
 
--- =====================================================================
 -- 뷰 4개
 -- 시작 자금 = 기본 종목(created_by IS NULL) 중 최저 base_price × 5
--- =====================================================================
 
 -- 현재 현금
 CREATE VIEW v_cash AS
@@ -225,9 +205,7 @@ FROM (
 WHERE b.best_no = 1;
 
 
--- =====================================================================
 -- 샘플 데이터
--- =====================================================================
 
 -- 회원 (password_hash는 자리표시값. 실제 계정은 앱의 회원가입으로 bcrypt 해시 생성)
 INSERT INTO users (user_id, email, password_hash, nickname) VALUES
