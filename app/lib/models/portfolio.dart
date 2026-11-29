@@ -33,10 +33,8 @@ class PortfolioHolding {
   PortfolioHolding({
     required this.stockId,
     required this.name,
-    required this.sector,
     required this.quantity,
     required this.avgPrice,
-    required this.currentPrice,
     required this.evalAmount,
     required this.profit,
     required this.profitRate,
@@ -45,10 +43,8 @@ class PortfolioHolding {
   factory PortfolioHolding.fromJson(Map<String, dynamic> j) => PortfolioHolding(
         stockId: j['stock_id'] as int,
         name: j['name'] as String,
-        sector: j['sector'] as String,
         quantity: j['quantity'] as int,
         avgPrice: j['avg_price'] as int,
-        currentPrice: j['current_price'] as int,
         evalAmount: j['eval_amount'] as int,
         profit: j['profit'] as int,
         profitRate: j['profit_rate'] as num,
@@ -56,10 +52,8 @@ class PortfolioHolding {
 
   final int stockId;
   final String name;
-  final String sector;
   final int quantity;
   final int avgPrice;
-  final int currentPrice;
   final int evalAmount;
   final int profit;
   final num profitRate;

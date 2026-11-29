@@ -209,7 +209,7 @@ router.get(
     const dayNo = req.query.day_no === undefined ? null : int(req.query.day_no, 'day_no', { min: 1, max: 7 });
     const [rows] = await conn.query(
       `SELECT t.tx_id, t.tx_type, t.stock_id, s.name AS stock_name, t.item_id, i.name AS item_name, i.price AS item_price,
-              t.quantity, t.unit_price, t.game_day, t.game_tick, t.created_at
+              t.quantity, t.unit_price, t.game_day, t.game_tick
          FROM transactions t
          JOIN stocks s ON s.stock_id = t.stock_id
          LEFT JOIN items i ON i.item_id = t.item_id
@@ -232,7 +232,6 @@ router.get(
         day_no: r.game_day,
         tick: r.game_tick,
         time: tickToTime(r.game_tick),
-        created_at: r.created_at,
       })),
     };
   })

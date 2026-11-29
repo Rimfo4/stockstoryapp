@@ -31,7 +31,6 @@ void main() {
     expect(g.scenarioTitle, isNull);
     expect(g.closedDay!.dayNo, 1);
     expect(g.closedDay!.endAsset, 25340);
-    expect(g.autoClosed, isTrue);
     expect(g.statusLabel, 'Day 1 마감');
   });
 

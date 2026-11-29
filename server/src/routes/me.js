@@ -13,7 +13,7 @@ router.get(
   '/',
   asyncHandler(async (req, res) => {
     const userId = req.user.userId;
-    const [[user]] = await pool.query('SELECT user_id, email, nickname, created_at FROM users WHERE user_id = ?', [userId]);
+    const [[user]] = await pool.query('SELECT user_id, email, nickname FROM users WHERE user_id = ?', [userId]);
     const rebirth = await getRebirthCount(pool, userId);
     const [[best]] = await pool.query(
       'SELECT session_id, final_asset, profit_rate, trade_count, ranking_no FROM v_ranking WHERE user_id = ?',

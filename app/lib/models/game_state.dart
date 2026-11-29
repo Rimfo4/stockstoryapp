@@ -3,7 +3,6 @@
 class GameState {
   GameState({
     required this.sessionId,
-    required this.status,
     required this.phase,
     required this.dayNo,
     required this.tick,
@@ -17,7 +16,6 @@ class GameState {
     required this.profitRate,
     required this.scenarioTitle,
     required this.closedDay,
-    required this.autoClosed,
   });
 
   factory GameState.fromJson(Map<String, dynamic> j) {
@@ -25,7 +23,6 @@ class GameState {
     final closed = j['closed_day'] as Map<String, dynamic>?;
     return GameState(
       sessionId: j['session_id'] as int,
-      status: j['status'] as String,
       phase: j['phase'] as String,
       dayNo: j['day_no'] as int,
       tick: j['tick'] as int,
@@ -39,7 +36,6 @@ class GameState {
       profitRate: j['profit_rate'] as num,
       scenarioTitle: scenario?['title'] as String?,
       closedDay: closed == null ? null : ClosedDay(closed['day_no'] as int, closed['end_asset'] as int),
-      autoClosed: j['auto_closed'] as bool,
     );
   }
 
@@ -48,7 +44,6 @@ class GameState {
   static const closeTick = 78; // 15:30
 
   final int sessionId;
-  final String status; // PLAYING / PAUSED / FINISHED / ABANDONED
   final String phase; // SELECT_SCENARIO / PLAYING / PAUSED / FINISHED / ABANDONED
   final int dayNo;
   final int tick;
@@ -62,7 +57,6 @@ class GameState {
   final num profitRate;
   final String? scenarioTitle; // 오늘 고른 시나리오 제목 (선택 전이면 null). 서버는 {scenario_id, title}만 보낸다
   final ClosedDay? closedDay; // 마감된 날 (마감 화면 이동용)
-  final bool autoClosed; // 이번 요청에서 15:30 자동 마감이 처리됨
 
   bool get isTrading => tradingPhases.contains(phase);
 
