@@ -2,7 +2,7 @@
 // #19 days/:dayNo/summary  #20 result  #22 items/purchase
 const express = require('express');
 const { ApiError, DeferredError } = require('../lib/errors');
-const { int, str, oneOf } = require('../lib/validate');
+const { int, oneOf } = require('../lib/validate');
 const { requireAuth } = require('../middleware/auth');
 const { tickToTime, CLOSE_TICK } = require('../logic/clock');
 const {
@@ -91,7 +91,7 @@ router.get(
   })
 );
 
-// #16 시장가 매수/매도: 즉시 체결, 수수료·공매도·소수점 없음, 매매 이유 필수(60자)
+// #16 시장가 매수/매도: 즉시 체결, 수수료·공매도·소수점 없음 (요청은 stock_id, side, quantity만)
 router.post(
   '/:id/orders',
   sessionRoute(async (conn, ctx, req) => {
@@ -101,7 +101,6 @@ router.post(
     const side = oneOf(body.side, 'side', ['BUY', 'SELL']);
     const stockId = int(body.stock_id, 'stock_id');
     const quantity = int(body.quantity, 'quantity', { min: 1, max: 1000000 });
-    const reason = str(body.reason, '매매 이유', { min: 1, max: 60 }); // transactions.reason VARCHAR(60)
 
     const id = ctx.session.session_id;
     const book = await buildPriceBook(conn, ctx);
@@ -120,9 +119,9 @@ router.post(
     }
 
     const [r] = await conn.query(
-      `INSERT INTO transactions (session_id, tx_type, stock_id, quantity, unit_price, reason, game_day, game_tick)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, side, stockId, quantity, unitPrice, reason, ctx.dayNo, ctx.tick]
+      `INSERT INTO transactions (session_id, tx_type, stock_id, quantity, unit_price, game_day, game_tick)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, side, stockId, quantity, unitPrice, ctx.dayNo, ctx.tick]
     );
     return {
       tx_id: r.insertId,
@@ -210,7 +209,7 @@ router.get(
     const dayNo = req.query.day_no === undefined ? null : int(req.query.day_no, 'day_no', { min: 1, max: 7 });
     const [rows] = await conn.query(
       `SELECT t.tx_id, t.tx_type, t.stock_id, s.name AS stock_name, t.item_id, i.name AS item_name, i.price AS item_price,
-              t.quantity, t.unit_price, t.reason, t.game_day, t.game_tick, t.created_at
+              t.quantity, t.unit_price, t.game_day, t.game_tick, t.created_at
          FROM transactions t
          JOIN stocks s ON s.stock_id = t.stock_id
          LEFT JOIN items i ON i.item_id = t.item_id
@@ -230,7 +229,6 @@ router.get(
         unit_price: r.unit_price,
         // 현금 변화: 매도 +, 매수 −, 아이템 −(아이템 가격)
         amount: r.tx_type === 'SELL' ? r.quantity * r.unit_price : r.tx_type === 'BUY' ? -r.quantity * r.unit_price : -r.item_price,
-        reason: r.reason,
         day_no: r.game_day,
         tick: r.game_tick,
         time: tickToTime(r.game_tick),
@@ -240,7 +238,7 @@ router.get(
   })
 );
 
-// #19 일 마감 요약 (마감된 일차만). 이때 고른 시나리오의 영향 대상·영향률을 공개한다.
+// #19 일 마감 요약 (마감된 일차만). 시나리오 영향 대상·영향률은 마감 후에도 공개하지 않는다 (v0.9)
 router.get(
   '/:id/days/:dayNo/summary',
   sessionRoute(async (conn, ctx, req) => {
@@ -253,14 +251,15 @@ router.get(
     const startAsset = prev ? prev.end_asset : await getStartFund(conn);
     const book = await buildPriceBook(conn, { ...ctx, dayNo }); // 그 일차 기준 가격 경로
 
-    let target = { type: 'MARKET' };
-    if (day.stock_id !== null) {
-      const st = book.stocks.find((s) => s.stock_id === day.stock_id);
-      target = { type: 'STOCK', stock_id: day.stock_id, name: st ? st.name : null };
-    } else if (day.sector !== null) target = { type: 'SECTOR', sector: day.sector };
+    // 그날 종목별 등락률 → 최고(best_stock) / 최저(worst_stock). 영향 대상이 아니라 결과 수치
+    const changes = book.stocks.map((s) => {
+      const path = book.path(s.stock_id);
+      return { stock_id: s.stock_id, name: s.name, change_rate: pct(path[CLOSE_TICK] - path[0], path[0]) };
+    });
+    const pick = (better) => changes.reduce((a, b) => (better(b.change_rate, a.change_rate) ? b : a));
 
     const [txs] = await conn.query(
-      `SELECT t.tx_id, t.tx_type, s.name AS stock_name, i.name AS item_name, t.quantity, t.unit_price, t.reason, t.game_tick
+      `SELECT t.tx_id, t.tx_type, s.name AS stock_name, i.name AS item_name, t.quantity, t.unit_price, t.game_tick
          FROM transactions t
          JOIN stocks s ON s.stock_id = t.stock_id
          LEFT JOIN items i ON i.item_id = t.item_id
@@ -270,29 +269,14 @@ router.get(
     );
     return {
       day_no: dayNo,
-      scenario: {
-        scenario_id: day.scenario_id,
-        title: day.title,
-        description: day.description,
-        difficulty: day.difficulty,
-        target,
-        impact_pct: day.impact_pct,
-      },
+      scenario: { scenario_id: day.scenario_id, title: day.title },
       start_asset: startAsset,
       end_asset: day.end_asset,
       profit: day.end_asset - startAsset,
       profit_rate: pct(day.end_asset - startAsset, startAsset),
       trade_count: txs.filter((t) => t.tx_type !== 'ITEM').length,
-      stocks: book.stocks.map((s) => {
-        const path = book.path(s.stock_id);
-        return {
-          stock_id: s.stock_id,
-          name: s.name,
-          open_price: path[0],
-          close_price: path[CLOSE_TICK],
-          change_rate: pct(path[CLOSE_TICK] - path[0], path[0]),
-        };
-      }),
+      best_stock: pick((x, y) => x > y),
+      worst_stock: pick((x, y) => x < y),
       transactions: txs.map((t) => ({
         tx_id: t.tx_id,
         type: t.tx_type,
@@ -300,7 +284,6 @@ router.get(
         item_name: t.item_name,
         quantity: t.quantity,
         unit_price: t.unit_price,
-        reason: t.reason,
         time: tickToTime(t.game_tick),
       })),
     };
@@ -323,6 +306,7 @@ router.get(
     const [[rk]] = await conn.query('SELECT ranking_no FROM v_ranking WHERE session_id = ?', [id]);
     // 창작 종목/시나리오를 쓴 판은 랭킹 제외, 사용자별 최고 기록 1개만 등록
     const [[best]] = await conn.query('SELECT ranking_no FROM v_ranking WHERE user_id = ?', [userId]);
+    const [[all]] = await conn.query('SELECT COUNT(*) AS total FROM v_ranking');
 
     return {
       session_id: id,
@@ -337,6 +321,7 @@ router.get(
         is_best_record: !!rk, // 이 판이 내 랭킹 등록 기록(최고 기록)인지
         ranking_no: rk ? Number(rk.ranking_no) : null,
         my_best_ranking_no: best ? Number(best.ranking_no) : null,
+        total: Number(all.total), // 랭킹 등록 인원 ("412명 중 23위")
       },
     };
   })

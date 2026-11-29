@@ -17,7 +17,8 @@ router.get(
     const limit = req.query.limit === undefined ? 50 : int(req.query.limit, 'limit', { min: 1, max: 100 });
     const [rows] = await pool.query(`SELECT ${COLUMNS} FROM v_ranking ORDER BY ranking_no, finished_at LIMIT ?`, [limit]);
     const [[me]] = await pool.query(`SELECT ${COLUMNS} FROM v_ranking WHERE user_id = ?`, [req.user.userId]);
-    ok(res, { rankings: rows.map(toRow), me: me ? toRow(me) : null });
+    const [[all]] = await pool.query('SELECT COUNT(*) AS total FROM v_ranking'); // 랭킹 등록 인원 = 사용자 수
+    ok(res, { total: Number(all.total), rankings: rows.map(toRow), me: me ? toRow(me) : null });
   })
 );
 

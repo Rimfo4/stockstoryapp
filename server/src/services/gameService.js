@@ -38,7 +38,7 @@ async function fetchSession(conn, sessionId, forUpdate) {
 async function fetchDays(conn, sessionId) {
   const [rows] = await conn.query(
     `SELECT sd.day_no, sd.scenario_id, sd.end_asset,
-            sc.title, sc.description, sc.difficulty, sc.sector, sc.stock_id, sc.impact_pct
+            sc.title, sc.sector, sc.stock_id, sc.impact_pct
        FROM session_days sd
        JOIN scenarios sc ON sc.scenario_id = sd.scenario_id
       WHERE sd.session_id = ?
@@ -198,12 +198,13 @@ function sessionRoute(fn, status = 200) {
 
 // ---------- 응답 DTO ----------
 
-// 시나리오 공개 정보 (영향 대상·영향률은 일 마감 요약에서만 공개)
+// 시나리오 후보 공개 정보 (#12). 영향 대상·영향률은 어떤 응답에도 넣지 않는다 (v0.9)
 const publicScenario = (s) => ({
   scenario_id: s.scenario_id,
   title: s.title,
   description: s.description,
   difficulty: s.difficulty,
+  is_custom: s.created_by !== null,
 });
 
 async function toStateDto(conn, ctx) {
@@ -224,7 +225,7 @@ async function toStateDto(conn, ctx) {
     total_asset: assets.totalAsset,
     profit: assets.totalAsset - startFund, // 시작 자금 대비
     profit_rate: pct(assets.totalAsset - startFund, startFund),
-    scenario: ctx.openDay ? publicScenario(ctx.openDay) : null,
+    scenario: ctx.openDay ? { scenario_id: ctx.openDay.scenario_id, title: ctx.openDay.title } : null,
     closed_day: ctx.closedDay,
     auto_closed: ctx.autoClosed !== null,
     started_at: s.started_at,

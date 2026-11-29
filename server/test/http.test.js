@@ -53,10 +53,10 @@ test('validate.int: 숫자 문자열 허용, 소수/범위 밖 거부', () => {
   assert.throws(() => int(8, 'x', { min: 1, max: 7 }), (e) => e.code === 'VALIDATION_ERROR');
 });
 
-test('validate.str: 길이는 문자 수 기준(60자 이유), 공백만이면 거부', () => {
-  assert.equal(str('가'.repeat(60), 'r', { min: 1, max: 60 }).length, 60);
-  assert.throws(() => str('가'.repeat(61), 'r', { min: 1, max: 60 }), (e) => e.code === 'VALIDATION_ERROR');
-  assert.throws(() => str('   ', 'r', { min: 1, max: 60 }), (e) => e.code === 'VALIDATION_ERROR');
+test('validate.str: 길이는 문자 수 기준(닉네임 20자), 공백만이면 거부', () => {
+  assert.equal(str('가'.repeat(20), 'r', { min: 1, max: 20 }).length, 20);
+  assert.throws(() => str('가'.repeat(21), 'r', { min: 1, max: 20 }), (e) => e.code === 'VALIDATION_ERROR');
+  assert.throws(() => str('   ', 'r', { min: 1, max: 20 }), (e) => e.code === 'VALIDATION_ERROR');
 });
 
 test('validate.oneOf', () => {

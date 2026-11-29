@@ -18,7 +18,7 @@ const ACTIVE_SQL = "SELECT session_id FROM game_sessions WHERE user_id = ? AND s
 async function loadCandidates(conn, ctx) {
   if (ctx.phase !== 'SELECT_SCENARIO') throw new ApiError('WRONG_PHASE', '지금은 시나리오를 고를 단계가 아닙니다');
   const [rows] = await conn.query(
-    `SELECT scenario_id, day_no, title, description, difficulty
+    `SELECT scenario_id, day_no, title, description, difficulty, created_by
        FROM scenarios
       WHERE day_no = ? AND (created_by IS NULL OR created_by = ?)`,
     [ctx.dayNo, ctx.session.user_id]
